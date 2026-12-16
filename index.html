@@ -1,0 +1,166 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mudinha – a plantinha do treino</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f8f1;--card:#fff;--tx:#25332a;--mut:#6b7c70;--ac:#4f9d69;--acx:#fff;--bd:#dbe6d8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17201a;--card:#202c24;--tx:#e6efe8;--mut:#93a699;--ac:#6cc287;--acx:#10231a;--bd:#2f3f35}}
+:root[data-theme="dark"]{--bg:#17201a;--card:#202c24;--tx:#e6efe8;--mut:#93a699;--ac:#6cc287;--acx:#10231a;--bd:#2f3f35}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;display:flex;justify-content:center}
+main{width:100%;max-width:440px;padding:20px 16px 32px;text-align:center}
+h1{font-size:1.1rem;margin:4px 0 2px}
+.sub{color:var(--mut);font-size:.9rem;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:16px;margin-top:14px}
+svg{width:230px;max-width:70%;height:auto}
+.msg{font-size:1.02rem;min-height:3em;margin:6px 0 10px}
+.bar{height:12px;border-radius:8px;background:var(--bd);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ac);transition:width .5s,background .5s}
+.row{display:flex;justify-content:space-between;color:var(--mut);font-size:.85rem;margin-top:6px}
+button.main{width:100%;margin-top:14px;padding:16px;font-size:1.1rem;font-weight:600;border:0;border-radius:16px;background:var(--ac);color:var(--acx);cursor:pointer}
+button.main.undo{background:transparent;color:var(--mut);border:1px solid var(--bd);font-weight:500;font-size:.95rem}
+.days{display:flex;gap:6px;justify-content:center;margin-top:8px}
+.days button{width:40px;height:40px;border-radius:50%;border:1px solid var(--bd);background:transparent;color:var(--mut);font-size:.8rem;cursor:pointer}
+.days button.on{background:var(--ac);color:var(--acx);border-color:var(--ac)}
+label{font-size:.85rem;color:var(--mut)}
+input{padding:8px 10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-size:1rem;width:150px;text-align:center}
+.hist{display:flex;gap:5px;justify-content:center;margin-top:8px}
+#pvc{flex-wrap:wrap}#pvc button{width:auto;padding:0 12px;border-radius:20px}
+.hist span{width:26px;height:26px;border-radius:8px;background:var(--bd);font-size:.7rem;line-height:26px;color:var(--mut)}
+.hist span.ok{background:var(--ac);color:var(--acx)}
+.hist span.miss{background:#d98a7e;color:#fff}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Mudinha</h1>
+  <p class="sub" id="sub"></p>
+  <div class="card">
+    <svg id="pet" viewBox="0 0 200 200" role="img" aria-label="Sua plantinha"></svg>
+    <div class="msg" id="msg"></div>
+    <div class="bar"><i id="fill"></i></div>
+    <div class="row"><span id="lvl"></span><span id="streak"></span></div>
+    <div class="row" style="justify-content:center;gap:14px;flex-wrap:wrap;color:var(--tx)" id="rew"></div>
+    <div class="row" style="justify-content:center" id="goal"></div>
+    <button class="main" id="btn"></button>
+  </div>
+  <div class="card">
+    <label>Últimos 7 dias</label>
+    <div class="hist" id="hist"></div>
+  </div>
+  <div class="card">
+    <label>Dias de treino (nos outros ela não sente falta)</label>
+    <div class="days" id="days"></div>
+    <p style="margin:14px 0 6px"><label for="nm">Nome da plantinha</label></p>
+    <input id="nm" maxlength="16">
+  </div>
+  <div class="card">
+    <label>Prévia: veja como ela fica</label>
+    <svg id="pv" viewBox="0 0 200 200" role="img" aria-label="Prévia da plantinha"></svg>
+    <div class="msg" id="pvt" style="min-height:0"></div>
+    <div class="days" id="pvc">
+      <button data-a="f-">🌸 −</button><button data-a="f+">🌸 +</button><button data-a="r-">🍎 −</button><button data-a="r+">🍎 +</button>
+    </div>
+    <div class="days" id="pvm" style="margin-top:8px">
+      <button data-a="l4">😄</button><button data-a="l3">🙂</button><button data-a="l2">😢</button><button data-a="l1">🥀</button>
+    </div>
+  </div>
+</main>
+<script>
+var K='mudinha-treino-v1',S;
+function ds(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function pd(s){var a=s.split('-').map(Number);return new Date(a[0],a[1]-1,a[2])}
+function load(){try{S=JSON.parse(localStorage.getItem(K))}catch(e){S=null}
+ if(!S||typeof S!=='object'||!Array.isArray(S.done))S={name:'Mudinha',start:ds(new Date()),done:[],days:[1,2,3,4,5]}}
+function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+function calc(){
+ var today=ds(new Date()),end=pd(today),d=pd(S.start),h=2,fl=0,fr=0,pw=0,ws=0,wd=0,dn=new Set(S.done);
+ var od=function(x){return x.getDay()||7},last=0;S.days.forEach(function(v){last=Math.max(last,v||7)});
+ var step=function(x,isToday){var k=ds(x),sc=S.days.indexOf(x.getDay())>-1,dd=dn.has(k);
+  if(sc){ws++;if(dd){wd++;h=Math.min(2,h+1)}else if(!isToday){if(fr>0)fr--;else if(fl>0)fl--;else h=Math.max(0,h-1)}}
+  else if(dd)h=Math.min(2,h+1);
+  if(od(x)==last&&(!isToday||dd)){if(ws>0&&wd==ws){fl++;pw++;if(pw>=4){fr++;pw=0}}else pw=0;ws=0;wd=0}};
+ while(d<end){step(d,false);d.setDate(d.getDate()+1)}
+ var doneToday=dn.has(today);
+ if(doneToday)step(end,true);
+ var c=0,x=pd(today),first=pd(S.start);
+ if(!doneToday&&S.days.indexOf(x.getDay())>-1)x.setDate(x.getDate()-1);
+ for(var i=0;i<400&&x>=first;i++){var kk=ds(x);if(dn.has(kk))c++;else if(S.days.indexOf(x.getDay())>-1)break;x.setDate(x.getDate()-1)}
+ var m=pd(today);m.setDate(m.getDate()-((m.getDay()+6)%7));var wp=0,wt=0;
+ for(var q=0;q<7;q++){var z=new Date(m);z.setDate(m.getDate()+q);if(S.days.indexOf(z.getDay())>-1){wt++;if(dn.has(ds(z)))wp++}}
+ return{h:h,doneToday:doneToday,streak:c,today:today,fl:fl,fr:fr,pw:pw,wp:wp,wt:wt}}
+function lvl(r){return r.h==0?1:r.h==1?2:(r.doneToday||r.fl+r.fr>0)?4:3}
+var COL={4:['#7ccf8a','#4fa56a'],3:['#a8d17f','#7fae58'],2:['#cfc97c','#a9a35a'],1:['#b7b58f','#8d8f6c']};
+function art(l,fl,fr){
+ var c=COL[l],ang=l==4?32:l==3?12:l==2?-40:-70;
+ var leaf=function(s){return '<g transform="translate(100,58) scale('+s+',1) rotate('+(-ang)+') translate(18,0)"><ellipse rx="20" ry="9" fill="'+c[1]+'"/></g>'};
+ var stem='<path d="M100 76 Q100 62 100 56" stroke="'+c[1]+'" stroke-width="5" stroke-linecap="round" fill="none"/>';
+ var pot='<path d="M64 150 L136 150 L128 192 L72 192 Z" fill="#c9825f"/><rect x="60" y="144" width="80" height="12" rx="6" fill="#d89672"/>';
+ var body='<circle cx="100" cy="112" r="42" fill="'+c[0]+'"/>';
+ var f='';
+ var eye=function(x){return l==4?'<path d="M'+(x-6)+' 112 Q'+x+' 104 '+(x+6)+' 112" stroke="#25332a" stroke-width="3" fill="none" stroke-linecap="round"/>'
+   :l==1?'<path d="M'+(x-5)+' 107 l10 10 M'+(x+5)+' 107 l-10 10" stroke="#25332a" stroke-width="3" stroke-linecap="round"/>'
+   :'<circle cx="'+x+'" cy="112" r="5" fill="#25332a"/><circle cx="'+(x+1.5)+'" cy="110" r="1.6" fill="#fff"/>'};
+ f+=eye(84)+eye(116);
+ f+=l==4?'<path d="M91 124 Q100 135 109 124" stroke="#25332a" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="72" cy="124" r="6" fill="#f4a3a3" opacity=".7"/><circle cx="128" cy="124" r="6" fill="#f4a3a3" opacity=".7"/>'
+  :l==3?'<path d="M93 128 L107 128" stroke="#25332a" stroke-width="3" stroke-linecap="round"/>'
+  :l==2?'<path d="M92 132 Q100 123 108 132" stroke="#25332a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M80 120 q-5 9 0 12 q5 -3 0 -12z" fill="#7fb8e8"/>'
+  :'<path d="M90 130 q5 -6 10 0 t10 0" stroke="#25332a" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="76" cy="124" r="5" fill="#9fc58a" opacity=".8"/><circle cx="124" cy="124" r="5" fill="#9fc58a" opacity=".8"/><circle cx="92" cy="96" r="3" fill="#8d8f6c"/><circle cx="112" cy="140" r="3" fill="#8d8f6c"/>';
+ var FP=[[62,70],[138,70],[100,32],[80,46],[120,46],[48,100],[152,100],[70,90]],RP=[[78,74],[122,74],[90,82],[110,82]],o='',i,p;
+ for(i=0;i<Math.min(fl,FP.length);i++){p=FP[i];o+='<g transform="translate('+p[0]+','+p[1]+')">';for(var a=0;a<5;a++)o+='<circle cx="'+(5*Math.cos(a*1.2566)).toFixed(1)+'" cy="'+(5*Math.sin(a*1.2566)).toFixed(1)+'" r="3.6" fill="#f48fb1"/>';o+='<circle r="2.6" fill="#ffd54f"/></g>'}
+ for(i=0;i<Math.min(fr,RP.length);i++){p=RP[i];o+='<path d="M100 62 Q'+((100+p[0])/2)+' '+(p[1]-14)+' '+p[0]+' '+(p[1]-7)+'" stroke="'+c[1]+'" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="'+p[0]+'" cy="'+p[1]+'" r="7.5" fill="#e5484d"/><circle cx="'+(p[0]-2.5)+'" cy="'+(p[1]-2.5)+'" r="1.8" fill="#fff" opacity=".6"/>'}
+ return leaf(1)+leaf(-1)+stem+pot+body+o+f}
+var MSG={
+ 4:{y:'Que delícia! Estou com tanta energia hoje! 💚',n:'Estou ótima! Vamos treinar hoje?'},
+ 3:{y:'Obrigada por cuidar de mim! Já me sinto melhor.',n:'Estou bem, mas adoraria ver você treinando hoje…'},
+ 2:{y:'Ufa, que alívio! Vou me recuperando aos poucos.',n:'Estou triste… faz uns dias que você não treina.'},
+ 1:{y:'Você voltou! Estou fraquinha, mas viva. Obrigada. 🥹',n:'Estou murcha… sem nenhuma flor. Um treino me ajuda a reviver.'}};
+var NM=['','Murcha','Tristinha','Bem','Radiante'];
+function render(){
+ var r=calc(),l=lvl(r);
+ document.getElementById('title').textContent=S.name||'Mudinha';
+ var dt=new Date(),dias=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+ var sch=S.days.indexOf(dt.getDay())>-1;
+ document.getElementById('sub').textContent=dias[dt.getDay()]+(sch?' · dia de treino':' · dia de descanso');
+ document.getElementById('pet').innerHTML=art(l,r.fl,r.fr);
+ var wn=(!r.doneToday&&sch&&r.fl+r.fr>0)?' Se eu ficar sem treino hoje, perco '+(r.fr>0?'uma fruta':'uma flor')+'. 🥺':'';
+ document.getElementById('msg').textContent=MSG[l][r.doneToday?'y':'n']+wn;
+ var f=document.getElementById('fill');f.style.width=Math.max(r.wt?r.wp/r.wt*100:0,3)+'%';f.style.background=COL[l][1];
+ document.getElementById('lvl').textContent='Saúde: '+NM[l];
+ document.getElementById('streak').textContent=r.streak>0?'🔥 '+r.streak+(r.streak==1?' treino seguido':' treinos seguidos'):'';
+ document.getElementById('rew').textContent='🌸 '+r.fl+(r.fl==1?' flor':' flores')+'  ·  🍎 '+r.fr+(r.fr==1?' fruta':' frutas');
+ document.getElementById('goal').textContent=r.wt?'Semana: '+r.wp+'/'+r.wt+' treinos · Semanas perfeitas seguidas: '+r.pw+'/4':'';
+ var b=document.getElementById('btn');
+ b.textContent=r.doneToday?'Desmarcar treino de hoje':'Treinei hoje 💪';
+ b.className='main'+(r.doneToday?' undo':'');
+ var h='',dn=new Set(S.done),first=pd(S.start);
+ for(var i=6;i>=0;i--){var d=new Date();d.setDate(d.getDate()-i);var k=ds(d),cls='',t=dias[d.getDay()].charAt(0).toUpperCase();
+  if(dn.has(k))cls='ok';else if(i>0&&d>=first&&S.days.indexOf(d.getDay())>-1)cls='miss';
+  h+='<span class="'+cls+'">'+t+'</span>'}
+ document.getElementById('hist').innerHTML=h;
+ var dd='',ab=['D','S','T','Q','Q','S','S'];
+ for(var j=0;j<7;j++)dd+='<button data-d="'+j+'" class="'+(S.days.indexOf(j)>-1?'on':'')+'">'+ab[j]+'</button>';
+ document.getElementById('days').innerHTML=dd}
+document.getElementById('btn').onclick=function(){
+ var t=ds(new Date()),i=S.done.indexOf(t);
+ if(i>-1)S.done.splice(i,1);else S.done.push(t);
+ save();render()};
+document.getElementById('days').onclick=function(e){
+ var d=e.target.getAttribute&&e.target.getAttribute('data-d');if(d===null||d===undefined)return;
+ d=Number(d);var i=S.days.indexOf(d);if(i>-1)S.days.splice(i,1);else S.days.push(d);
+ save();render()};
+var nm=document.getElementById('nm');
+nm.oninput=function(){S.name=nm.value;save();document.getElementById('title').textContent=S.name||'Mudinha'};
+var PV={fl:4,fr:2,l:4};
+function pv(){document.getElementById('pv').innerHTML=art(PV.l,PV.fl,PV.fr);document.getElementById('pvt').textContent='🌸 '+PV.fl+'  ·  🍎 '+PV.fr}
+function pvc(e){var a=e.target.getAttribute&&e.target.getAttribute('data-a');if(!a)return;
+ if(a=='f+')PV.fl=Math.min(8,PV.fl+1);else if(a=='f-')PV.fl=Math.max(0,PV.fl-1);else if(a=='r+')PV.fr=Math.min(4,PV.fr+1);else if(a=='r-')PV.fr=Math.max(0,PV.fr-1);else PV.l=Number(a.slice(1));pv()}
+document.getElementById('pvc').onclick=pvc;document.getElementById('pvm').onclick=pvc;
+pv();
+load();nm.value=S.name||'';render();
+</script>
+</body>
+</html>
